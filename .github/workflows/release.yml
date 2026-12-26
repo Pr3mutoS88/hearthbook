@@ -1,0 +1,155 @@
+name: Release
+
+# Veröffentlicht eine neue Version, sobald APP_VERSION in hearthbook_app/config.py
+# erhöht wurde (es gibt dann noch keinen Tag v<Version>).
+#
+# Ergebnis:
+#   1. GitHub-Release mit .deb, ZIP, Handbuch (HTML/PDF) und Prüfsummen
+#   2. signierte apt-Paketquelle + Produktseite auf GitHub Pages
+#
+# Einmalig nötig: Secret APT_SIGNING_KEY und Settings → Pages → Source: "GitHub Actions".
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'hearthbook.py'
+      - 'hearthbook_app/**'
+      - 'HANDBUCH.md'
+      - 'MANUAL.md'
+      - 'handbuch_bilder/**'
+      - 'werkzeuge/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # Tag und GitHub-Release anlegen
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Gibt es etwas zu veröffentlichen?
+        id: plan
+        run: |
+          version="$(python3 -c 'import ast,sys; t=ast.parse(open("hearthbook_app/config.py").read()); print(next(n.value.value for n in t.body if isinstance(n,ast.Assign) and n.targets[0].id=="APP_VERSION"))')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "Version $version ist bereits veröffentlicht – nichts zu tun."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Neue Version: $version"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Werkzeuge
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-tk python3-pil python3-markdown python3-venv dpkg-dev xvfb
+          python3 -m venv --system-site-packages .venv
+          .venv/bin/pip install -q playwright
+          .venv/bin/playwright install --with-deps chromium
+
+      - name: Tests
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          python3 -m unittest discover -s tests -v
+          xvfb-run -a python3 tests/smoke_gui.py
+
+      - name: Pakete und Handbuch bauen
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          .venv/bin/python werkzeuge/paket_bauen.py dist
+          # Release-Dateien ohne Versionsnummer: releases/latest/download/<Datei> zeigt so immer auf die neueste.
+          mkdir -p release
+          cp "dist/hearthbook_${VERSION}_all.deb" release/hearthbook_all.deb
+          cp "dist/Hearthbook-$VERSION.zip" release/Hearthbook.zip
+          cp "dist/Hearthbook-$VERSION/HANDBUCH.html" release/Hearthbook-Handbuch.html
+          cp "dist/Hearthbook-$VERSION/MANUAL.html" release/Hearthbook-Manual.html
+          cp "dist/Hearthbook-Handbuch-$VERSION.pdf" release/Hearthbook-Handbuch.pdf
+          cp "dist/Hearthbook-Manual-$VERSION.pdf" release/Hearthbook-Manual.pdf
+          cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Signierschlüssel laden
+        if: steps.plan.outputs.publish == 'true'
+        id: key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::error::Secret APT_SIGNING_KEY fehlt – siehe RELEASING.md"; exit 1
+          fi
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          fpr="$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          echo "fingerprint=$fpr" >> "$GITHUB_OUTPUT"
+
+      - name: Paketquelle und Produktseite erzeugen
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          FPR: ${{ steps.key.outputs.fingerprint }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repo="${GITHUB_REPOSITORY#*/}"
+          bash scripts/build-site.sh release site "https://$owner.github.io/$repo" "$FPR" "https://github.com/$GITHUB_REPOSITORY"
+
+      - name: Tag und GitHub-Release
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          git tag "v$VERSION"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "v$VERSION"
+          cat > notes.md <<NOTES
+          **Installation mit automatischen Updates:** siehe [Produktseite](https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/#installieren).
+
+          | Datei | Wofür |
+          |---|---|
+          | \`hearthbook_all.deb\` | Doppelklick zum Installieren (Linux Mint, Ubuntu, Debian) |
+          | \`Hearthbook.zip\` | Installation ohne Administratorrechte (\`bash installieren.sh\`) oder Windows |
+          | \`Hearthbook-Handbuch.pdf\` | Handbuch zum Ausdrucken |
+          | \`Hearthbook-Manual.pdf\` | English manual (printable) |
+          | \`SHA256SUMS.txt\` | Prüfsummen |
+
+          Änderungen: siehe [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/v${VERSION}/CHANGELOG.md).
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "v$VERSION" \
+            release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Hearthbook $VERSION" \
+            --notes-file notes.md
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.plan.outputs.publish == 'true'
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Paketquelle und Produktseite auf GitHub Pages veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

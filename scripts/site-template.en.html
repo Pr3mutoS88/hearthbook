@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearthbook – A lean household budget for Linux</title>
+<meta name="description" content="A lean, modern household budget app for Linux: monthly totals instead of individual transactions, fixed costs with due dates, a year view, savings plan and savings goals. All data stays local.">
+<meta property="og:title" content="Hearthbook">
+<meta property="og:description" content="A lean household budget for Linux – local, offline and without individual transactions.">
+<meta property="og:image" content="@BASE_URL@/img/en/uebersicht.png">
+<link rel="alternate" hreflang="de" href="@BASE_URL@/">
+<link rel="alternate" hreflang="en" href="@BASE_URL@/en/">
+<link rel="icon" type="image/png" href="../img/icon-64.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<style>
+  :root {
+    --bg: #0d1220; --bg2: #121a2c; --card: #19233a; --card2: #1e2a45; --line: #2a3756;
+    --fg: #f1f3f8; --muted: #c2c9d8; --dim: #8994ab;
+    --gold: #f2b544; --gold-deep: #e09a1c; --indigo: #8b93ff; --green: #34d399; --red: #f87171;
+    --mono: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.6 system-ui, "Inter", "Ubuntu", "Cantarell", "Noto Sans", sans-serif;
+  }
+  a { color: var(--gold); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  nav.top { position: sticky; top: 0; z-index: 10; background: rgba(13, 18, 32, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(42, 55, 86, .6); }
+  nav.top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 18px; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  nav.top .links { margin-left: auto; display: flex; gap: 22px; }
+  nav.top .links a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav.top .links a:hover { color: var(--fg); }
+  nav.top .links a.lang { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 600; }
+  @media (max-width: 680px) { nav.top .links a.opt { display: none; } nav.top .links { gap: 16px; } nav.top .wrap { gap: 12px; } }
+  @media (max-width: 480px) { .brand span { display: none; } }
+  @media (max-width: 380px) { nav.top .links { gap: 12px; } nav.top .links a { font-size: 14px; } pre, .step { padding-left: 14px; padding-right: 14px; } }
+
+  header.hero {
+    background:
+      radial-gradient(circle at 88% 8%, rgba(242, 181, 68, .20) 0%, transparent 38%),
+      radial-gradient(circle at 10% 30%, rgba(139, 147, 255, .18) 0%, transparent 40%),
+      var(--bg);
+    padding: 72px 0 40px;
+  }
+  .eyebrow { color: var(--gold); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: 14px; margin: 0 0 12px; }
+  h1 { font-size: clamp(34px, 7vw, 76px); overflow-wrap: break-word; line-height: 1.03; margin: 0 0 18px; letter-spacing: -0.025em; }
+  h1 .soft { color: var(--muted); font-weight: 600; }
+  .lead { font-size: clamp(18px, 2.4vw, 22px); color: var(--muted); max-width: 700px; margin: 0 0 28px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 999px; font-weight: 600; text-decoration: none; }
+  .btn.primary { background: var(--gold); color: #1b1404; }
+  .btn.ghost { border: 1px solid var(--line); color: var(--fg); }
+  .btn:hover { filter: brightness(1.08); }
+  .facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 44px; padding: 0; list-style: none; color: var(--muted); font-size: 15px; }
+  .facts li::before { content: "✓"; color: var(--green); font-weight: 700; margin-right: 8px; }
+  .shot { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
+  .hero .shot { box-shadow: 0 40px 100px rgba(0, 0, 0, .6), 0 0 0 6px rgba(255, 255, 255, .03); }
+
+  section { padding: 80px 0; }
+  section.alt { background: var(--bg2); }
+  h2 { font-size: clamp(28px, 4vw, 42px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 36px; max-width: 700px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .card .ico { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--card2); color: var(--gold); font-size: 20px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 6px; font-size: 20px; }
+  .card p { margin: 0; color: var(--muted); }
+
+  .split { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; }
+  .split.flip { grid-template-columns: 7fr 5fr; }
+  .split.flip > :first-child { order: 2; }
+  .split + .split { margin-top: 88px; }
+  .split ul { margin: 0; padding-left: 0; list-style: none; color: var(--muted); }
+  .split li { margin-bottom: 10px; padding-left: 28px; position: relative; }
+  .split li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 9px; height: 9px; border-radius: 3px; background: var(--gold); }
+  .tag { display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--indigo); margin-bottom: 10px; }
+  .stage { background: radial-gradient(circle at 50% 40%, #26325a 0%, #141b2e 72%); border: 1px solid var(--line); border-radius: 20px; padding: 36px; display: grid; place-items: center; }
+  .stage .shot { max-width: 440px; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+  .steps { counter-reset: step; display: grid; gap: 18px; max-width: 880px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; }
+  .step h3 { margin: 0 0 10px; font-size: 19px; }
+  .step h3::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 10px; border-radius: 50%; background: var(--gold); color: #1b1404; font-size: 15px; }
+  .code { position: relative; }
+  pre { margin: 0; background: #080c16; border: 1px solid var(--line); border-radius: 10px; padding: 16px 104px 16px 18px; max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 760px) { pre { padding: 48px 16px 16px; } }
+  .grid > *, .split > *, .steps > *, .step > *, .duo > * { min-width: 0; }
+  code, .fpr { overflow-wrap: anywhere; }
+  code { font-family: var(--mono); font-size: 14.5px; color: var(--fg); }
+  p code, li code { background: var(--card2); padding: 1px 6px; border-radius: 5px; font-size: 14px; }
+  .copy { position: absolute; top: 8px; right: 8px; background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .copy:hover { color: var(--fg); }
+  .note { color: var(--dim); font-size: 15px; margin-top: 10px; }
+  .downloads { display: grid; gap: 14px; margin-top: 28px; max-width: 880px; }
+  .dl { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; color: var(--fg); }
+  .dl .file { margin: 12px 0; font-family: var(--mono); font-size: 15px; padding: 10px 18px; overflow-wrap: anywhere; }
+  .dl .file small { font-family: system-ui, sans-serif; font-weight: 500; opacity: .75; margin-left: 6px; }
+  footer .legal { max-width: 760px; }
+  .dl b { display: block; font-size: 18px; }
+  .dl span { color: var(--dim); font-size: 15px; display: block; }
+  .fpr { font-family: var(--mono); font-size: 14px; word-break: break-all; color: var(--muted); }
+
+  footer { padding: 40px 0 56px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); }
+  footer p { margin: 4px 0; }
+  footer a { color: var(--muted); }
+  @media (max-width: 860px) {
+    .split, .split.flip { grid-template-columns: 1fr; gap: 24px; }
+    .split.flip > :first-child { order: 0; }
+    .duo { grid-template-columns: 1fr; }
+    .stage { padding: 20px; }
+    header.hero { padding-top: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="../img/icon-64.png" width="32" height="32" alt="Hearthbook"><span>Hearthbook</span></a>
+    <div class="links">
+      <a class="opt" href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="../manual.html">Manual</a>
+      <a class="opt" href="@REPO_URL@">GitHub</a>
+      <a class="lang" href="../" hreflang="de" lang="de" title="Deutsche Version">DE</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Household budget for Linux · Version @VERSION@ · Offline</p>
+    <h1>Hearthbook<br><span class="soft">budgeting without the bookkeeping.</span></h1>
+    <p class="lead">Enter two totals per month – the app works out the rest: fixed costs, savings rate, trends, yearly payments and savings goals. All data stays on your computer.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#install">Install</a>
+      <a class="btn ghost" href="../manual.html">Read the manual</a>
+      <a class="btn ghost" href="@REPO_URL@">Source code on GitHub</a>
+    </div>
+    <ul class="facts">
+      <li>100% local, no cloud</li>
+      <li>No bank connection</li>
+      <li>Automatic updates via apt</li>
+      <li>Light &amp; dark theme</li>
+      <li>English &amp; German</li>
+    </ul>
+    <img class="shot" src="../img/en/uebersicht.webp" width="1280" height="820" alt="Hearthbook overview with key figures, chart, analysis and upcoming payments (sample data)">
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything that matters, nothing more</h2>
+    <p class="sub">Not a ledger with hundreds of entries, but a clear overview: where does the money go, what is coming up, and is there enough for your savings goals?</p>
+    <div class="grid">
+      <div class="card"><div class="ico">€</div><h3>Monthly totals</h3><p>Enter income and variable costs – fixed costs are added automatically.</p></div>
+      <div class="card"><div class="ico">⌗</div><h3>Fixed costs</h3><p>Grouped by area – monthly, quarterly or yearly, with due dates.</p></div>
+      <div class="card"><div class="ico">◷</div><h3>Yearly payments</h3><p>What falls due in the next 90 days – and the reserve you need per month.</p></div>
+      <div class="card"><div class="ico">▥</div><h3>Year view</h3><p>All months in one chart with yearly totals, average and savings rate.</p></div>
+      <div class="card"><div class="ico">%</div><h3>Savings plan &amp; interest</h3><p>Forecast for your freely available balance – up to ten years.</p></div>
+      <div class="card"><div class="ico">◎</div><h3>Savings goals</h3><p>When will you reach the goal? And which rate would it take by the target date?</p></div>
+      <div class="card"><div class="ico">⇆</div><h3>Profiles</h3><p>Separate household books, for example for a joint account.</p></div>
+      <div class="card"><div class="ico">⛁</div><h3>Backups</h3><p>Automatically on start, and on exit to a USB stick or cloud folder.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <span class="tag">Fixed costs</span>
+        <h2>No surprises when the car insurance is due</h2>
+        <p class="sub">Add every regular payment once – the app spreads quarterly and yearly amounts across the months and reminds you in good time.</p>
+        <ul>
+          <li>Grouped by area with subtotals, collapsible</li>
+          <li>Due month for quarterly and yearly costs</li>
+          <li>Pause instead of delete – e.g. for a suspended subscription</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="../img/en/fixkosten.webp" width="1280" height="820" loading="lazy" alt="Fixed costs grouped by area, with monthly share and due date (sample data)"></div>
+    </div>
+    <div class="split flip">
+      <div>
+        <span class="tag">Year view</span>
+        <h2>The whole year at a glance</h2>
+        <p class="sub">Which month was expensive, what is your savings rate over the year? A double-click opens the month in the overview.</p>
+        <ul>
+          <li>Income and expenses per month, surplus and deficit marked</li>
+          <li>Yearly totals and average per month</li>
+          <li>Only counts months that are actually recorded</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="../img/en/jahresverlauf.webp" width="1280" height="820" loading="lazy" alt="Year view with bar chart and monthly table (sample data)"></div>
+    </div>
+    <div class="split">
+      <div>
+        <span class="tag">Savings goals</span>
+        <h2>Goals with a deadline</h2>
+        <p class="sub">A holiday, an emergency fund, a new bike: enter the target, saving rate and date – the forecast shows whether it works out.</p>
+        <ul>
+          <li>Expected date, marked red when it gets too tight</li>
+          <li>Required rate by the target date</li>
+          <li>Shows how much of your free savings is already planned</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="../img/en/sparziele.webp" width="1280" height="820" loading="lazy" alt="Savings goals with progress and forecast (sample data)"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Quick to enter, safely kept</h2>
+    <p class="sub">Variable costs can be roughly split into categories – without individual transactions. And an extra backup lands on your USB stick or in your cloud folder when you close the app.</p>
+    <div class="duo">
+      <div class="stage"><img class="shot" src="../img/en/kategorien.webp" width="500" height="522" loading="lazy" alt="Dialog for splitting variable costs into categories (sample data)"></div>
+      <div class="stage"><img class="shot" src="../img/en/datensicherung.webp" width="560" height="410" loading="lazy" alt="Backup dialog with an additional backup folder"></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="split flip">
+      <div>
+        <span class="tag">Theme &amp; language</span>
+        <h2>Light or dark, English or German</h2>
+        <p class="sub">One click in the sidebar – your choice is remembered. The language also switches how amounts and dates are written. The app picks a modern installed font automatically and adapts to large display scaling.</p>
+      </div>
+      <div><img class="shot" src="../img/en/dunkles_design.webp" width="1280" height="820" loading="lazy" alt="Overview in the dark theme (sample data)"></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="sub">For Linux Mint, Ubuntu and Debian. Run once per computer in a terminal:</p>
+    <div class="steps">
+      <div class="step">
+        <h3>Add the package source and install the app</h3>
+        <div class="code"><pre><code>wget -qO /tmp/hearthbook-setup.sh @BASE_URL@/setup.sh
+sudo bash /tmp/hearthbook-setup.sh</code></pre><button class="copy" type="button">Copy</button></div>
+        <p class="note">The script checks the signing key against its fingerprint. To read it first: <code>less /tmp/hearthbook-setup.sh</code></p>
+      </div>
+      <div class="step">
+        <h3>Optional: fully automatic updates</h3>
+        <div class="code"><pre><code>sudo mintupdate-automation upgrade enable</code></pre><button class="copy" type="button">Copy</button></div>
+        <p class="note">Otherwise new versions show up in the Update Manager as usual.</p>
+      </div>
+      <div class="step">
+        <h3>Start</h3>
+        <p style="margin:0;color:var(--muted)">In the application menu under <b>Office → Hearthbook</b>. Switch the language to English at the bottom of the sidebar if needed. Next steps are in the <a href="../manual.html#3-getting-started">manual under “Getting started”</a>.</p>
+      </div>
+    </div>
+    <div class="downloads">
+      <div class="dl"><b>.deb package</b><span>Double-click to install – without automatic updates. Linux Mint, Ubuntu, Debian.</span>
+        <a class="btn primary file" href="@REPO_URL@/releases/latest/download/hearthbook_all.deb">↓ hearthbook_all.deb <small>@SIZE_DEB@</small></a>
+        <div class="code"><pre><code>wget @REPO_URL@/releases/latest/download/hearthbook_all.deb
+sudo apt install ./hearthbook_all.deb</code></pre><button class="copy" type="button">Copy</button></div></div>
+      <div class="dl"><b>ZIP file</b><span>Without administrator rights (Linux) or for Windows with Python 3.</span>
+        <a class="btn primary file" href="@REPO_URL@/releases/latest/download/Hearthbook.zip">↓ Hearthbook.zip <small>@SIZE_ZIP@</small></a>
+        <div class="code"><pre><code>wget @REPO_URL@/releases/latest/download/Hearthbook.zip
+unzip Hearthbook.zip && bash Hearthbook-*/installieren.sh</code></pre><button class="copy" type="button">Copy</button></div></div>
+      <div class="dl"><b>Manual as PDF</b><span>Printable, with screenshots.</span>
+        <a class="btn primary file" href="@REPO_URL@/releases/latest/download/Hearthbook-Manual.pdf">↓ Hearthbook-Manual.pdf <small>@SIZE_PDF_EN@</small></a>
+        <div class="code"><pre><code>wget @REPO_URL@/releases/latest/download/Hearthbook-Manual.pdf</code></pre><button class="copy" type="button">Copy</button></div></div>
+    </div>
+    <p class="note">All files and checksums: <a href="@REPO_URL@/releases/latest">latest release</a> · <a href="@REPO_URL@/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Your data belongs to you</h2>
+    <div class="grid">
+      <div class="card"><h3>Local</h3><p>One SQLite file in your home folder – nothing else.</p></div>
+      <div class="card"><h3>Offline</h3><p>The app makes no network connections, not even for statistics.</p></div>
+      <div class="card"><h3>Signed</h3><p>apt only installs packages with a valid signature from this project.</p></div>
+      <div class="card"><h3>Backed up</h3><p>Automatic backup on every start before any change, plus a backup folder of your choice.</p></div>
+    </div>
+    <p class="note" style="margin-top:28px">Signing key fingerprint:<br><span class="fpr">@FINGERPRINT@</span></p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p class="legal">© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.</p>
+    <p class="legal">Eigentümer und Ersteller von Programm, Skripten, Handbuch, Produktseite und Grafiken ist Maximilian Baumbach. Der Quellcode ist zur Ansicht veröffentlicht; es wird keine Lizenz erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.</p>
+    <p><a href="@REPO_URL@">GitHub</a> · <a href="../manual.html">Manual</a> · <a href="@REPO_URL@/blob/main/CHANGELOG.md">Changelog</a> · <a href="@REPO_URL@/blob/main/SECURITY.md">Security</a> · <a href="../">Deutsch</a></p>
+    <p>The screenshots show made-up sample data. This page loads no external fonts or scripts and sets no cookies.</p>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.parentElement.querySelector('code').textContent;
+      var done = function () { btn.textContent = 'Copied ✓'; setTimeout(function () { btn.textContent = 'Copy'; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    });
+  });
+</script>
+</body>
+</html>
