@@ -54,7 +54,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p release
-          gh release download --repo "$GITHUB_REPOSITORY" --dir release
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*' --dir release
           ls -l release
 
       - if: steps.check.outputs.ready == 'true'
