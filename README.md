@@ -88,4 +88,4 @@ Sicherheit: [SECURITY.md](SECURITY.md).
 
 © 2026 Maximilian Baumbach · Alle Rechte vorbehalten.
 
-Eigentümer und Ersteller von Programm, Skripten, Handbuch, Produktseite und Grafiken ist Maximilian Baumbach. Der Quellcode ist zur Ansicht veröffentlicht; es wird keine Lizenz erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.
+Eigentümer und Ersteller von Programm, Skripten, Handbuch, Produktseite und Grafiken ist Maximilian Baumbach. Das veröffentlichte Programm darf zum privaten Gebrauch genutzt werden. Der Quellcode ist zur Ansicht veröffentlicht; eine weitergehende Lizenz wird nicht erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.
